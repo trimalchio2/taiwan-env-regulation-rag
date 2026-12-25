@@ -1,90 +1,108 @@
-# 台灣環保法規 RAG 查詢系統
+# Taiwan Environmental Regulation RAG System
 
-以語意搜尋為核心，對台灣環保法規進行條文查詢與問答輔助。
+Semantic search and Q&A assistant for Taiwan's environmental regulations, built with BGE-M3 embeddings and ChromaDB.
 
-## 知識庫涵蓋範圍
+## Knowledge Base
 
-51 部法規，1,536 個 chunks（條文 + PDF 附表數值），涵蓋 9 個領域：
+51 statutes, 1,536 chunks (article text + PDF emission-limit tables), across 9 domains:
 
-| 領域 | 法規數 |
-|------|--------|
-| 廢氣 | 20 |
-| 廢水 | 9 |
-| 廢棄物 | 8 |
-| 再生水 | 6 |
-| 土壤 | 4 |
-| 毒化物 | 1 |
-| 噪音 | 1 |
-| 環評 | 1 |
-| 通用 | 1 |
+| Domain | Statutes |
+|--------|----------|
+| Air emissions | 20 |
+| Wastewater | 9 |
+| Waste disposal | 8 |
+| Reclaimed water | 6 |
+| Soil & groundwater | 4 |
+| Toxic chemicals | 1 |
+| Noise | 1 |
+| Environmental impact assessment | 1 |
+| General | 1 |
 
-資料來源：[全國法規資料庫](https://law.moj.gov.tw)
+Source: [National Regulations Database](https://law.moj.gov.tw)
 
-## Embedding 空間分布
+## Embedding Space
 
-以 UMAP 降維至 2D，KMeans 分為 15 群，可看出知識庫的語意結構：
+UMAP projection to 2D with KMeans clustering (15 clusters), showing the semantic structure of the knowledge base:
 
 ![Embedding Space](viz_env_law_1536_5kw_15clusters.png)
 
-## 系統架構
+| Cluster | Theme | Representative keywords (zh) |
+|---------|-------|-------------------------------|
+| 1  | Penalty clauses | 違反、處新、處罰、改善、屆期 |
+| 2  | Attachment table values (emission limits) | 需氧量、建造、中華民國、完成、毫克 |
+| 3  | Soil & groundwater remediation | 污染、場址、地下水、整治、控制 |
+| 4  | Regulatory authority jurisdiction | 直轄、市政府、所稱、保護署、行政院 |
+| 5  | Wastewater & sewerage | 污水、下水道、水量、地下水、稀釋 |
+| 6  | Waste removal & incineration | 清除、廢棄物、一般、焚化、處理 |
+| 7  | Enforcement rules & supplementary provisions | 自發布、施行、本標準、本細則、本準則 |
+| 8  | Mobile sources (vehicle inspection) | 汽車、檢驗、地點、污染物、空氣 |
+| 9  | Climate change & greenhouse gases | 溫室、氣體、標章、減量、輸入 |
+| 10 | Stationary air pollution sources | 燃料、操作、許可證、公私、固定 |
+| 11 | Toxic chemical management | 化學物質、毒性、登錄、危害 |
+| 12 | General definition clauses | 簡稱、準依、本標、本辦、法依 |
+| 13 | VOC & coating industry | 揮發性有機物、塗裝、本標準 |
+| 14 | Basic Environment Act / sustainable development | 發展、中央政府、糾紛、永續、建立 |
+| 15 | Reclaimed water | 再生水、開發案、下水道、系統 |
+
+## Architecture
 
 ```
-scraper.py          爬取 law.moj.gov.tw 條文文字
-pdf_table_parser.py 解析 PDF 附表數值（排放標準）
-law_registry.py     51 部法規的 slug / URL / domain 清單
-index_laws.py       將條文與附表寫入 ChromaDB
-rag_qa_agent.py     語意搜尋 + prompt 生成
-viz_embedding.py    Embedding 空間視覺化
+scraper.py          Scrapes article text from law.moj.gov.tw
+pdf_table_parser.py Parses PDF emission-limit tables
+law_registry.py     Registry of 51 statutes (slug / URL / domain)
+index_laws.py       Embeds articles and tables into ChromaDB
+rag_qa_agent.py     Semantic search + prompt generation
+viz_embedding.py    Embedding space visualization
 ```
 
-Embedding 模型：[BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3)（1024-dim，繁中優化）
-向量資料庫：ChromaDB（cosine similarity）
+Embedding model: [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (1024-dim, multilingual)  
+Vector store: ChromaDB (cosine similarity)
 
-## 安裝
+## Installation
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## 建立知識庫
+## Build the Knowledge Base
 
 ```bash
-# 爬取條文 + PDF 附表並寫入 ChromaDB（首次需約 10–20 分鐘）
+# Scrape articles + PDF tables and index into ChromaDB (first run takes ~10–20 min)
 python3 index_laws.py --all --standards --with-tables
 
-# 重建索引
+# Rebuild index from scratch
 python3 index_laws.py --all --standards --with-tables --rebuild
 ```
 
-## 查詢
+## Query
 
 ```bash
-# 語意搜尋，回傳相關條文片段
-python3 rag_qa_agent.py -c env_law -q "氨氮排放標準"
+# Semantic search — returns relevant article chunks
+python3 rag_qa_agent.py -c env_law -q "ammonia nitrogen discharge standard"
 
-# 指定領域
+# Filter by domain
 python3 rag_qa_agent.py -c env_law -q "氨氮排放標準" --domain 廢水
 
-# 產生 prompt（貼到 Claude.ai 取得完整回答）
+# Generate a prompt (paste into Claude.ai for a full answer)
 python3 rag_qa_agent.py -c env_law -q "氨氮排放標準" --ask --domain 廢水
 
-# 互動模式
+# Interactive mode
 python3 rag_qa_agent.py -c env_law --interactive
 ```
 
-> **注意**：本系統的問答層採 prompt 導出模式，將組好的 context + 問題輸出供使用者貼到 LLM（如 Claude.ai），不直接呼叫 LLM API。
+> **Note:** The Q&A layer uses a prompt-export approach — it assembles the retrieved context and question, then outputs the prompt for the user to paste into an LLM (e.g. Claude.ai). It does not call an LLM API directly.
 
-## 視覺化 Embedding 空間
+## Visualize Embedding Space
 
 ```bash
-# 只看 chunk 分布
+# Plot chunk distribution
 python3 viz_embedding.py -c env_law
 
-# 自動分群並標示代表詞彙
+# Plot with cluster labels
 python3 viz_embedding.py -c env_law --cluster 15 --output embedding.png
 ```
 
-## 執行測試
+## Tests
 
 ```bash
 pytest tests/

@@ -1,5 +1,6 @@
 chroma_db/
 scrape_cache/
+viz_embedding.py
 viz_env_law_1536_5kw_20clusters.png
 
 __pycache__/

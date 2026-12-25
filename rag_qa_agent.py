@@ -1,48 +1,39 @@
 #!/usr/bin/env python3
 """
-LLM 知識庫 RAG 問答代理
+Taiwan Environmental Regulation RAG — semantic search and Q&A prompt generator.
 
-利用BGE-m3: 
-  ---
-  1. Dense（目前程式碼用的）
-  文字 → transformer → 取 [CLS] token → 1024-dim 向量
-  捕捉整段文字的語意，適合「概念相似」的搜尋。
+Embedding model: BAAI/bge-m3 (1024-dim dense, multilingual)
+Vector store:    ChromaDB (cosine similarity)
 
-  2. Sparse（詞彙權重）
-  輸出每個 token 的重要性分數，類似加強版 BM25。
-  適合「確切詞彙」的搜尋，例如人名、股票代碼。
+─────────────────────────────────────────────
+Usage
+─────────────────────────────────────────────
+  # Semantic search — returns relevant article chunks
+  python3 rag_qa_agent.py -c env_law -q "氨氮排放標準"
 
-  3. ColBERT（多向量）
-  每個 token 各自保留一個向量，查詢時做 token 級別的比對。
-  最精準但最慢，儲存空間也大很多。
+  # Filter by domain (廢水 / 廢氣 / 廢棄物 / 土壤)
+  python3 rag_qa_agent.py -c env_law -q "氨氮排放標準" --domain 廢水
 
-  bge-m3 的設計就是三種功能合一，模型內部共享同一套 transformer 權重，只是最後輸出的部分不同。這也是它名字裡
-  M3（Multi-Functionality、Multi-Linguality、Multi-Granularity）的由來。
-  ---
+  # Generate a prompt (paste into Claude.ai for a full answer)
+  python3 rag_qa_agent.py -c env_law -q "氨氮排放標準" --ask --domain 廢水
 
+  # Two-round iterative search (refines results using the first answer)
+  python3 rag_qa_agent.py -c env_law -q "氨氮排放標準" --ask --rounds 2 --domain 廢水
 
-使用方式：
+  # Interactive mode
+  python3 rag_qa_agent.py -c env_law --interactive
 
-  # 索引單一檔案
-  python3 rag_qa_agent.py --collection goyage --index ./script/ep001.md
+─────────────────────────────────────────────
+Build the index (run index_laws.py first)
+─────────────────────────────────────────────
+  python3 index_laws.py --all --standards --with-tables
 
-  # 索引整個資料夾（已索引且未變更的檔案自動跳過）
-  python3 rag_qa_agent.py --collection goyage --index ./script/
-
-  # 清除索引後重新索引
-  python3 rag_qa_agent.py --collection goyage --rebuild --index ./script/
-
-  # 查閱知識庫（只回傳相關片段）
-  python3 rag_qa_agent.py --collection goyage -q "股癌觀點"
-
-  # 產生 prompt 供貼到 Claude.ai 取得 AI 回答
-  python3 rag_qa_agent.py --collection goyage -q "股癌觀點" --ask
-
-  # 互動模式
-  python3 rag_qa_agent.py --collection goyage --interactive
-
-安裝依賴：
-  pip install sentence-transformers chromadb
+─────────────────────────────────────────────
+Note
+─────────────────────────────────────────────
+  The Q&A layer uses a prompt-export approach: it assembles the retrieved
+  context and question, then outputs the prompt for the user to paste into
+  an LLM (e.g. Claude.ai). It does not call an LLM API directly.
 """
 
 import argparse
