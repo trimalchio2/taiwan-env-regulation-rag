@@ -1,0 +1,11 @@
+chroma_db/
+scrape_cache/
+viz_env_law_1536_5kw_20clusters.png
+
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+.superpowers/
+docs/superpowers/
